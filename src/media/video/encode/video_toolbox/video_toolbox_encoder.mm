@@ -278,9 +278,18 @@ int VideoToolboxEncoder::Impl::TryCompressionSession(
     [[maybe_unused]] bool try_spatial_aq, VTCompressionSessionRef* session_out) {
   VTCompressionSessionRef new_session = nullptr;
   const CMVideoCodecType codec = hevc_ ? kCMVideoCodecType_HEVC : kCMVideoCodecType_H264;
-  OSStatus status = VTCompressionSessionCreate(nullptr, width, height, codec, encoder_spec,
-                                               nullptr, nullptr, CompressionOutputCallback,
-                                               this, &new_session);
+  OSStatus status = noErr;
+  @autoreleasepool {
+    NSDictionary* source_attrs = @{
+      (id)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange),
+      (id)kCVPixelBufferWidthKey : @(width),
+      (id)kCVPixelBufferHeightKey : @(height),
+      (id)kCVPixelBufferIOSurfacePropertiesKey : @{},
+    };
+    status = VTCompressionSessionCreate(nullptr, width, height, codec, encoder_spec,
+                                        (__bridge CFDictionaryRef)source_attrs, nullptr,
+                                        CompressionOutputCallback, this, &new_session);
+  }
   if (status != noErr || new_session == nullptr) {
     LOG_ERROR("Failed to create VideoToolbox encoder session [{}x{}]: {}", width, height, status);
     return status != noErr ? status : kVTAllocationFailedErr;
